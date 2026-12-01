@@ -6,6 +6,36 @@ export interface Lesson { course: string; topic: string; title: string; url: str
 const LESSONS = '.course-navigation-lesson';
 const TOPICS = '.course-navigation-topic';
 
+/** Observed layouts: heading inside a button, or an overlay button with aria-label. */
+export function courseCards(page: Page) {
+  return page.locator('main button[data-test-id="course-card-open"][aria-label]')
+    .or(page.locator('main button').filter({ has: page.locator('h2') })).filter({ visible: true });
+}
+
+export async function waitCourseNames(page: Page, timeoutMs = 120000): Promise<string[]> {
+  const deadline = Date.now() + timeoutMs;
+  let previous = '';
+  while (Date.now() < deadline) {
+    if (/^passport\.yandex\./i.test(new URL(page.url()).hostname)) throw new Error('Сессия Практикума истекла. Выполните npm run login; удалять .local не нужно.');
+    if (await page.getByRole('heading', { name: 'Программа курса', exact: true }).isVisible()) {
+      const names = (await courseCards(page).evaluateAll(elements => elements.map(el => el.querySelector('h2')?.textContent?.trim() || el.getAttribute('aria-label') || ''))).map(normalize);
+      if (names.length && names.every(Boolean)) {
+        const signature = JSON.stringify(names);
+        if (signature === previous) {
+          if (new Set(names).size !== names.length) throw new Error('В программе курса повторяются названия модулей; требуется разбор интерфейса.');
+          return names;
+        }
+        previous = signature;
+      } else previous = '';
+    }
+    await page.waitForTimeout(500);
+  }
+  await atomicJson('.local/catalog-diagnostic.json', { observedAt: new Date().toISOString(), url: new URL(page.url()).origin + new URL(page.url()).pathname,
+    programVisible: await page.getByRole('heading', { name: 'Программа курса', exact: true }).isVisible(),
+    courseButtons: await courseCards(page).count() });
+  throw new Error('Список модулей не загрузился или интерфейс изменился. Диагностика: .local/catalog-diagnostic.json. Проверьте доступ к курсу через npm run login; .local удалять не нужно.');
+}
+
 export async function readLessons(page: Page, course: string, topic: string): Promise<Lesson[]> {
   const rows = await page.locator(LESSONS).evaluateAll(elements => elements.map(el => ({
     title: el.querySelector('h3')?.textContent ?? el.textContent ?? '',
@@ -18,12 +48,10 @@ export async function readLessons(page: Page, course: string, topic: string): Pr
 
 export async function catalog(page: Page, courseFilter?: string, outputFile = '.local/catalog.json', resume = false): Promise<Lesson[]> {
   await navigate(page, START_URL);
-  await page.getByRole('heading', { name: 'Программа курса', exact: true }).waitFor({ timeout: 120000 });
-  const courseCards = page.locator('main button').filter({ has: page.locator('h2') });
-  const courses = await courseCards.locator('h2').allTextContents();
+  const courses = await waitCourseNames(page);
   let lessons: Lesson[] = [];
-  const selected = courses.filter(c => !courseFilter || c.includes(courseFilter));
-  if (!selected.length) throw new Error('Модули по указанному фильтру не найдены');
+  const selected = courses.filter(c => !/^Вебинары(?:\s|$)/iu.test(c) && (!courseFilter || c.toLocaleLowerCase('ru').includes(normalize(courseFilter).toLocaleLowerCase('ru'))));
+  if (!selected.length) throw new Error(`Модули по фильтру «${courseFilter ?? ''}» не найдены. Доступны: ${courses.join('; ')}`);
   let surveyed: string[] = [];
   if (resume) {
     const prior = await readJson<{ courses: string[]; surveyed: string[] } | null>('.local/catalog-index.json', null);
@@ -34,7 +62,9 @@ export async function catalog(page: Page, courseFilter?: string, outputFile = '.
   await atomicJson('.local/catalog-index.json', { courses: selected, surveyed, complete: false });
   for (const course of selected) {
     if (surveyed.includes(course)) continue;
-    const card = page.locator('main button').filter({ has: page.getByRole('heading', { name: course, exact: true }) });
+    const cards = courseCards(page);
+    const card = cards.and(page.getByRole('button', { name: course, exact: true }))
+      .or(cards.filter({ has: page.getByRole('heading', { name: course, exact: true }) }));
     await card.click();
     await page.locator(TOPICS).or(page.locator(LESSONS)).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 180000 });
     // A one-topic module opens its lessons directly (for example Introduction).

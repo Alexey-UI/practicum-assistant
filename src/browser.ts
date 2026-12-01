@@ -88,7 +88,7 @@ export function safeUrl(raw: string): string {
 
 export function lessonUrl(raw: string): string {
   const url = new URL(raw);
-  const match = url.pathname.match(/^(.*\/lessons\/[^/]+\/)/);
+  const match = url.pathname.match(/^(.*\/(?:lessons|lesson)\/[^/]+\/)/);
   return `${url.origin}${match ? match[1] : url.pathname}`;
 }
 

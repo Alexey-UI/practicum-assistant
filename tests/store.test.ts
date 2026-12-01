@@ -5,7 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { Answers, questionKey, type Question, atomicJson } from '../src/store.js';
 import { candidates } from '../src/quiz.js';
-import { allowedUrl, safeUrl, isTrainerTaskUrl } from '../src/browser.js';
+import { allowedUrl, safeUrl, isTrainerTaskUrl, lessonUrl } from '../src/browser.js';
+
+test('Адрес урока отделяется от задания в старом и новом формате', () => {
+  assert.equal(lessonUrl('https://practicum.yandex.ru/trainer/ap-frontend-st/lesson/example/task/task-id/?query=value'),'https://practicum.yandex.ru/trainer/ap-frontend-st/lesson/example/');
+  assert.equal(lessonUrl('https://practicum.yandex.ru/learn/ap-frontend-st/lessons/example/?query=value'),'https://practicum.yandex.ru/learn/ap-frontend-st/lessons/example/');
+});
 
 const question: Question = { prompt: 'Что означает HTML?', options: ['Язык разметки', 'Язык стилей'], multiple: false };
 test('Теория под /trainer/ отличается от адреса задания редактора', () => {

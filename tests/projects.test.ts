@@ -17,6 +17,7 @@ test('Урок сдачи берётся из каталога текущего 
   assert.equal(projectLessonUrl(template, [{url:actual}, {url:actual}]), actual);
   assert.equal(projectLessonUrl(template, [{url:'https://example.org/lessons/same/'}]), template);
   assert.throws(() => projectLessonUrl(template, [{url:template}, {url:actual}]), /неоднозначный/);
+  assert.equal(projectLessonUrl(template,[{url:'https://practicum.yandex.ru/trainer/ap-frontend-st/lesson/same/'}]),'https://practicum.yandex.ru/trainer/ap-frontend-st/lesson/same/');
 });
 
 test('Кеш проверки проекта использует временную папку текущей ОС', () => {

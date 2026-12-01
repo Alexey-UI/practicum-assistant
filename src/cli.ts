@@ -19,7 +19,9 @@ async function main(): Promise<void> {
         const terminal = createInterface({ input: process.stdin, output: process.stdout });
         try { await terminal.question('После входа нажми Enter: '); } finally { terminal.close(); }
         await navigate(page, START_URL);
-        await page.getByRole('heading', { name: 'Программа курса', exact: true }).waitFor({ timeout: 180000 });
+        const { waitCourseNames } = await import('./catalog.js');
+        const courses = await waitCourseNames(page, 180000);
+        console.log(`Вход подтверждён: найдено модулей — ${courses.length}.`);
       }
       console.log(`Снимок интерфейса: ${await snapshot(page, command)}`);
     } finally { await context.close(); }

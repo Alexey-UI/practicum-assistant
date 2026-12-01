@@ -41,7 +41,7 @@ export function projectCheckArgs(args: string[]): string[] {
 }
 
 export function projectLessonUrl(template: string, catalog: Array<{ url: string }>): string {
-  const valid = (url: string) => allowedUrl(url) && new URL(url).pathname.startsWith('/learn/ap-frontend-st/') && !!lessonId(url);
+  const valid = (url: string) => allowedUrl(url) && /^\/(?:learn|trainer)\/ap-frontend-st\//.test(new URL(url).pathname) && !!lessonId(url);
   if (!valid(template)) throw new Error('Неверный адрес урока проекта');
   const matches = [...new Set(catalog.filter(row => valid(row.url) && lessonId(row.url) === lessonId(template)).map(row => canonicalLesson(row.url)))];
   if (matches.length > 1) throw new Error('В каталоге неоднозначный адрес урока проекта');

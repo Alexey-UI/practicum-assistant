@@ -12,7 +12,7 @@ import { solveTextQuestion, captureTextAnswer } from './text-quiz.js';
 import { solveFeedback } from './feedback.js';
 import type { BrowserContext, Page, Locator } from 'playwright';
 import type { Config } from './config.js';
-import { atomicJson, journal, lockRun, readJson } from './store.js';
+import { atomicJson, journal, lockRun, readJson, normalize } from './store.js';
 import { UnexpectedBrowserClosure, withBrowserRecovery } from './recovery.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { courseInScope, throughCourse, untilCourseArgument } from './course-scope.js';
@@ -152,7 +152,7 @@ async function runAttempt(browserFactory: typeof openBrowser): Promise<void> {
     const research = args.includes('--research');
     const stopOnPending = research || args.includes('--stop-on-pending');
     const auditInline = args.includes('--audit-inline');
-    const projects = await loadProjects();
+    let projects = await loadProjects();
     const skippedProjects = args.flatMap((arg, index) => arg === '--skip-project' ? [args[index + 1]] : []);
     if (skippedProjects.some(id => !projects.some(project => project.id === id))) throw new Error('Для --skip-project нужен известный ID проекта');
     let lessons: Lesson[];
@@ -162,11 +162,13 @@ async function runAttempt(browserFactory: typeof openBrowser): Promise<void> {
       const index = await readJson<{ complete: boolean } | null>('.local/catalog-index.json', null);
       if (!index?.complete) throw new Error('Для --use-catalog сначала нужен завершённый сбор каталога');
       lessons = await readJson<Lesson[]>('.local/catalog.json', []);
-      if (course) lessons = lessons.filter(lesson => lesson.course.includes(course));
+      if (course) lessons = lessons.filter(lesson => normalize(lesson.course).toLocaleLowerCase('ru').includes(normalize(course).toLocaleLowerCase('ru')));
       if (!lessons.length) throw new Error('В сохранённом каталоге нет подходящих уроков');
     } else {
       lessons = await catalog(page, course, '.local/catalog.json', args.includes('--resume-catalog'));
     }
+    // The catalog may now contain the new /trainer/.../lesson/ addresses.
+    projects = await loadProjects();
     lessons = lessons.filter(lesson => courseInScope(lesson.course, cfg.includeAdditionalModules));
     lessons = throughCourse(lessons, untilCourse);
     if (untilCourse) {
