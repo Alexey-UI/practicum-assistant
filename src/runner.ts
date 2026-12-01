@@ -36,6 +36,7 @@ async function waitReadyOrDefer(page: Page, lesson: Lesson): Promise<boolean> {
 }
 
 async function inlineStep(page: Page, research: boolean): Promise<boolean> {
+  try {
   for (const index of await gradedSandboxIndices(page)) {
     if (await solveInline(page, index)) continue;
     if (!research) return false;
@@ -59,6 +60,14 @@ async function inlineStep(page: Page, research: boolean): Promise<boolean> {
     if (!solved) return false;
   }
   return true;
+  } catch (error) {
+    if (error instanceof TypeError && (error as NodeJS.ErrnoException).code === 'ERR_INVALID_URL') {
+      await journal('inline-source-unavailable', { url: safeUrl(page.url()), reason: 'Адрес встроенного примера отсутствует или некорректен' });
+      console.log('Адрес встроенного примера ещё не готов или некорректен. Урок будет отложен без зачёта упражнения.');
+      return false;
+    }
+    throw error;
+  }
 }
 
 async function trainerStep(page: Page, research: boolean): Promise<'advanced' | 'finished' | 'pending'> {

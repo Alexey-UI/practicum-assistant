@@ -116,7 +116,9 @@ test('Галочка после открытия новой теории не п
   }
 });
 
-for (const strict of [false, true]) test(`Неизвестное упражнение: ${strict ? 'явная остановка' : 'пропуск, отчёт и возобновление после галочки чтения'}`, { timeout: 60000 }, async () => {
+for (const scenario of ['continue', 'strict', 'invalid-source']) test(`Неподтверждённое упражнение: ${scenario}`, { timeout: 60000 }, async () => {
+  const strict = scenario === 'strict';
+  const invalidSource = scenario === 'invalid-source';
   const dir = await mkdtemp(path.join(tmpdir(), 'practicum-runner-gaps-'));
   const original = process.cwd(); const argv = process.argv; const exitCode = process.exitCode;
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -135,7 +137,7 @@ for (const strict of [false, true]) test(`Неизвестное упражне�
         document.querySelector('button').onclick=()=>{fetch('/record-check');if(input.value==='fixed')document.body.insertAdjacentHTML('beforeend','<div class="result"><svg class="icon-status-success"></svg><md-content>Принято</md-content></div>')};</script>` });
       if (url.endsWith('/record-check')) { checks++; return route.fulfill({ body: 'ok' }); }
       const markers = `<a class="sidebar__lesson sidebar__lesson_status_solved" href="${new URL(lesson).pathname}">Прочитано</a><a class="sidebar__lesson sidebar__lesson_status_solved" href="${new URL(following).pathname}">Прочитано</a>`;
-      if (url === lesson) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<h1>Первый урок</h1><a class="sidebar__lesson sidebar__lesson_status_solved" href="${new URL(lesson).pathname}">Прочитано</a><main class="theory-viewer"><p>Исправьте пример.</p><div class="iframe-wrapper"><iframe src="${sandbox}" style="width:700px;height:300px"></iframe></div></main><button data-test-id="next-lesson-control-button" onclick="location.href='${following}'">К следующему уроку</button>` });
+      if (url === lesson) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<h1>Первый урок</h1><a class="sidebar__lesson sidebar__lesson_status_solved" href="${new URL(lesson).pathname}">Прочитано</a><main class="theory-viewer"><p>Исправьте пример.</p><div class="iframe-wrapper"><iframe src="${invalidSource ? 'http://[' : sandbox}" style="width:700px;height:300px"></iframe></div></main><button data-test-id="next-lesson-control-button" onclick="location.href='${following}'">К следующему уроку</button>` });
       if (url === following) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<h1>Второй урок</h1>${markers}<main class="theory-viewer"><p>Теория</p></main><button data-test-id="next-lesson-control-button" onclick="location.href='${destination}'">К следующему уроку</button>` });
       if (url === destination) return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<h1>Конец</h1>${markers}` });
       return route.abort();
@@ -160,7 +162,7 @@ for (const strict of [false, true]) test(`Неизвестное упражне�
     assert.ok((await readJson<any>('.local/unresolved-lessons.json', {}))[lesson]);
     assert.match(await readFile('.local/run-report.md', 'utf8'), /Встроенное упражнение неизвестно/);
     assert.equal(process.exitCode, strict ? 2 : exitCode);
-    if (strict) return;
+    if (strict || invalidSource) return;
 
     // The platform now lists the first lesson as read. Its unresolved exercise must still be visited.
     const task = await readJson<any>('.local/pending-inline.json', null);

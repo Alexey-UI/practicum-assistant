@@ -64,7 +64,7 @@ export async function sandboxFrame(page: Page, index: number): Promise<Frame> {
   if (source.origin !== 'https://sandbox.practicum-team.ru' || !source.pathname.startsWith('/tasks/')) throw new Error('Ожидался учебный sandbox Практикума');
   const frame = await (await embeds.nth(index).elementHandle())?.contentFrame();
   if (!frame) throw new Error('Встроенный пример ещё не загрузился');
-  if (frame.url() === 'about:blank') await frame.waitForURL(url => url.origin === source.origin && url.pathname.startsWith('/tasks/'), { waitUntil: 'commit', timeout: 120000 });
+  if (!frame.url() || frame.url() === 'about:blank') await frame.waitForURL(url => url.origin === source.origin && url.pathname.startsWith('/tasks/'), { waitUntil: 'commit', timeout: 120000 });
   const url = new URL(frame.url());
   if (url.origin !== 'https://sandbox.practicum-team.ru' || !url.pathname.startsWith('/tasks/')) throw new Error('Ожидался учебный sandbox Практикума');
   return frame;
@@ -173,7 +173,11 @@ export async function readInline(page: Page, index: number, onlyNames?: string[]
   const ownerLesson = lessonId(page.url());
   if (!ownerLesson) throw new Error('Не определён урок встроенного примера');
   const sources = await page.locator('.theory-viewer iframe').evaluateAll(frames => frames.map(frame => (frame as HTMLIFrameElement).src));
-  const sameSource = (source: string) => source && safeUrl(source).replace(/\/+$/, '') === url.replace(/\/+$/, '');
+  const sameSource = (source: string) => {
+    if (!source) return false;
+    try { return safeUrl(source).replace(/\/+$/, '') === url.replace(/\/+$/, ''); }
+    catch { return false; }
+  };
   const occurrence = sources.slice(0, index).filter(sameSource).length;
   // Keep existing IDs for the first copy. Later copies can have a different
   // prompt even though the sandbox stores their editor contents by the same URL.
