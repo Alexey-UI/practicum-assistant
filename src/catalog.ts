@@ -19,8 +19,15 @@ export async function readLessons(page: Page, course: string, topic: string): Pr
 export async function catalog(page: Page, courseFilter?: string, outputFile = '.local/catalog.json', resume = false): Promise<Lesson[]> {
   await navigate(page, START_URL);
   await page.getByRole('heading', { name: 'Программа курса', exact: true }).waitFor({ timeout: 120000 });
-  const courseCards = page.locator('main button').filter({ has: page.locator('h2') });
-  const courses = await courseCards.locator('h2').allTextContents();
+  // On the current course page, the card button and its h2 are separate
+  // siblings. Find course titles from headings, then keep only titles that
+  // have a matching course button.
+  const headings = await page.locator('main h2').allTextContents();
+  const courses: string[] = [];
+  for (const heading of headings) {
+    const title = normalize(heading);
+    if (title && await page.getByRole('button', { name: title, exact: true }).count() && !courses.includes(title)) courses.push(title);
+  }
   let lessons: Lesson[] = [];
   const selected = courses.filter(c => !courseFilter || c.includes(courseFilter));
   if (!selected.length) throw new Error('Модули по указанному фильтру не найдены');
@@ -34,8 +41,7 @@ export async function catalog(page: Page, courseFilter?: string, outputFile = '.
   await atomicJson('.local/catalog-index.json', { courses: selected, surveyed, complete: false });
   for (const course of selected) {
     if (surveyed.includes(course)) continue;
-    const card = page.locator('main button').filter({ has: page.getByRole('heading', { name: course, exact: true }) });
-    await card.click();
+    await page.getByRole('button', { name: course, exact: true }).click();
     await page.locator(TOPICS).or(page.locator(LESSONS)).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 180000 });
     // A one-topic module opens its lessons directly (for example Introduction).
     if (await page.locator(LESSONS).first().isVisible()) {
